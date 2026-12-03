@@ -13,7 +13,7 @@ A Brain-Computer Interface (BCI) machine learning pipeline developed for the 42 
 
 ### 2. Zero-Phase Bandpass Filtering (8.0 – 30.0 Hz)
 
-- **Target Rhythms:** Isolated sensorimotor $\mu$ (8–12 Hz) and $\beta$ (13–30 Hz) rhythms responsible for Event-Related Desynchronization (ERD).
+- **Target Rhythms (Literature-Based):** Isolated sensorimotor $\mu$ (8–12 Hz) and $\beta$ (13–30 Hz) rhythms, where Event-Related Desynchronization/Synchronization (ERD/ERS) during motor execution and imagery is established in EEG literature (Pfurtscheller & Lopes da Silva, 1999).
 - **Noise Rejection:** Suppressed low-frequency ocular artifacts and DC drift (< 8 Hz) as well as muscle tension EMG and 50/60 Hz powerline hum (> 30 Hz).
 - **Decision (Filter before Epoching):** Filtering is applied to continuous recordings _before_ trial slicing to prevent FIR filter boundary/edge ringing artifacts.
 
@@ -24,11 +24,11 @@ A Brain-Computer Interface (BCI) machine learning pipeline developed for the 42 
 
 ### 4. Visualization & Signal Exploration (Section V.1.1)
 
-- Implemented `tpv.plots` and `tpv.visualize` (`make visualize`) to generate 4 figures in `plots/`:
-  1. **Time-Domain Traces:** Raw vs. zero-phase filtered waveforms with shaded trial cues.
+- Implemented `tpv.plots` and `tpv.visualize` (`make visualize`) to generate 4 diagnostic figures in `plots/`:
+  1. **Time-Domain Traces:** Raw vs. zero-phase filtered waveforms with shaded trial cues, verifying drift removal and temporal alignment.
   2. **Frequency Spectra (PSD):** Welch periodogram confirming steep attenuation outside the 8–30 Hz passband.
-  3. **Task Topographies:** 2D head maps across $\mu$ and $\beta$ bands on shared color scales, visually illustrating why raw scalp differences are too subtle for human inspection.
-  4. **Sensorimotor Contrast ($C3$ vs. $C4$):** Power curves demonstrating contralateral motor cortex power drops.
+  3. **Task Topographies:** 2D head maps across $\mu$ and $\beta$ bands on shared color scales, illustrating why raw scalp differences are too subtle for visual separation.
+  4. **Sensorimotor Contrast ($C3$ vs. $C4$):** Power spectra over primary motor cortex channels (`C3`/`C4`) comparing `T1` and `T2`, showing how noisy single-channel differences are on a single run and motivating multi-channel spatial filtering (Ramoser et al., 2000).
 
 ---
 
@@ -63,3 +63,11 @@ make visualize
 # 4. (Optional) Run interactive Marimo exploration notebook
 make notebook
 ```
+
+---
+
+## References
+
+- **Dataset & Protocol:** Schalk, G., McFarland, D. J., Hinterberger, T., Birbaumer, N., & Wolpaw, J. R. (2004). *BCI2000: A General-Purpose Brain-Computer Interface (BCI) System.* IEEE Transactions on Biomedical Engineering, 51(6), 1034–1043.
+- **Sensorimotor Rhythms ($\mu$ / $\beta$ ERD/ERS):** Pfurtscheller, G., & Lopes da Silva, F. H. (1999). *Event-related EEG/MEG synchronization and desynchronization: basic principles.* Clinical Neurophysiology, 110(11), 1842–1857.
+- **Common Spatial Patterns (CSP):** Ramoser, H., Müller-Gerking, J., & Pfurtscheller, G. (2000). *Optimal spatial filtering of single trial EEG during imagined hand movement.* IEEE Transactions on Rehabilitation Engineering, 8(4), 441–446.
