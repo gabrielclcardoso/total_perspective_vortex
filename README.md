@@ -24,11 +24,10 @@ A Brain-Computer Interface (BCI) machine learning pipeline developed for the 42 
 
 ### 4. Visualization & Signal Exploration (Section V.1.1)
 
-- Implemented `tpv.plots` and `tpv.visualize` (`make visualize`) to generate 4 diagnostic figures in `plots/`:
-  1. **Time-Domain Traces:** Raw vs. zero-phase filtered waveforms with shaded trial cues, verifying drift removal and temporal alignment.
-  2. **Frequency Spectra (PSD):** Welch periodogram confirming steep attenuation outside the 8–30 Hz passband.
-  3. **Task Topographies:** 2D head maps across $\mu$ and $\beta$ bands on shared color scales, illustrating why raw scalp differences are too subtle for visual separation.
-  4. **Sensorimotor Contrast ($C3$ vs. $C4$):** Power spectra over primary motor cortex channels (`C3`/`C4`) comparing `T1` and `T2`, showing how noisy single-channel differences are on a single run and motivating multi-channel spatial filtering (Ramoser et al., 2000).
+- Implemented `tpv.spectral`, `tpv.plots_discovery`, `tpv.plots_filter`, and `tpv.visualize` (`make visualize`) to generate the 2 raw frequency-band discovery figures in `plots/` across the 22 development subjects (unfiltered `1–75 Hz`):
+  1. **Raw PSD vs. Discriminability (`raw_psd_vs_discriminability.png`):** Grand-average unfiltered raw PSD (showing $1/f$ drift and the `60 Hz` mains spike) aligned above 6-experiment top-6 channel $r^2(f)$.
+  2. **Channel × Frequency Heatmaps (`raw_channel_freq_r2_heatmaps.png`):** Full 64-channel × `1–65 Hz` $r^2$ heatmaps separating cortical $\mu$/$\beta$ peaks from frontal EOG/drift and peripheral EMG.
+- Once a passband is finalized, `make visualize-filter` (`python -m tpv.visualize --verify-filter`) generates before-vs-after filter verification figures (`raw_vs_filtered_time.png` and `raw_vs_filtered_psd.png`).
 
 ---
 
@@ -39,11 +38,11 @@ src/tpv/
 ├── config.py         # Global paths, hardware parameters, and filter constants
 ├── download.py       # High-speed AWS S3 parallel dataset downloader
 ├── preprocessing.py  # MNE loading, continuous filtering, and trial epoching
-├── plots.py          # Modular Matplotlib/MNE plotting library
+├── spectral.py         # Unfiltered Welch PSD and class-discriminability (r²) math
+├── plots_discovery.py  # Multi-subject raw frequency-band discovery plots
+├── plots_filter.py     # Post-decision raw vs. filtered verification plots
 ├── visualize.py      # Standalone CLI driver for Section V.1.1 ('make visualize')
 └── cli.py            # CLI entrypoint for train and prediction
-notebooks/
-└── preprocessing_exploration.py  # Interactive Marimo exploration notebook
 ```
 
 ---
@@ -59,9 +58,6 @@ make download SUBJECT=1
 
 # 3. Generate Section V.1.1 diagnostic figures into plots/
 make visualize
-
-# 4. (Optional) Run interactive Marimo exploration notebook
-make notebook
 ```
 
 ---

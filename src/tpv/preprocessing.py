@@ -13,7 +13,9 @@ import mne
 import numpy as np
 
 from tpv.config import (
+    CHANNEL_SETS,
     EVENT_IDS,
+    EXPERIMENTS,
     FIR_DESIGN,
     FIR_WINDOW,
     H_FREQ,
@@ -144,3 +146,68 @@ def get_epoch_data_and_labels(
     X = epochs.get_data(copy=True)
     y = epochs.events[:, 2].astype(int)
     return X, y
+
+
+def assemble_experiment_data(
+    run_data: dict[int, tuple[np.ndarray, np.ndarray]],
+    exp_id: int,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Assemble (X, y, groups) for one of the 6 motor experiments."""
+    if exp_id not in EXPERIMENTS:
+        raise ValueError(f"Unknown experiment ID: {exp_id}")
+
+    spec = EXPERIMENTS[exp_id]
+    X_parts: list[np.ndarray] = []
+    y_parts: list[np.ndarray] = []
+    group_parts: list[np.ndarray] = []
+
+    for group_idx, block_runs in enumerate(spec.blocks):
+        for run in block_runs:
+            if run not in run_data:
+                raise KeyError(
+                    f"Missing run {run} required for experiment {exp_id} ({spec.name})"
+                )
+            X_r, y_r = run_data[run]
+            if spec.mode == "cue":
+                y_block = y_r
+            elif spec.mode == "run_pair":
+                if run in spec.class1_runs:
+                    label = 1
+                elif run in spec.class2_runs:
+                    label = 2
+                else:
+                    raise ValueError(
+                        f"Run {run} is not assigned to class1_runs or class2_runs in exp {exp_id}"
+                    )
+                y_block = np.full(len(y_r), label, dtype=int)
+            else:
+                raise ValueError(f"Unsupported experiment mode: {spec.mode}")
+
+            X_parts.append(X_r)
+            y_parts.append(y_block)
+            group_parts.append(np.full(len(y_block), group_idx, dtype=int))
+
+    return (
+        np.concatenate(X_parts, axis=0),
+        np.concatenate(y_parts, axis=0),
+        np.concatenate(group_parts, axis=0),
+    )
+
+
+def resolve_channel_indices(ch_names: Sequence[str], channel_set: str) -> list[int]:
+    """Resolve channel indices for a named channel set against recording channel names."""
+    if channel_set not in CHANNEL_SETS:
+        raise ValueError(
+            f"Unknown channel_set '{channel_set}'. Valid options: {list(CHANNEL_SETS)}"
+        )
+    target_channels = CHANNEL_SETS[channel_set]
+    if target_channels is None:
+        return list(range(len(ch_names)))
+
+    name_to_idx = {name: idx for idx, name in enumerate(ch_names)}
+    missing = [ch for ch in target_channels if ch not in name_to_idx]
+    if missing:
+        raise ValueError(
+            f"Missing channels for channel_set '{channel_set}': {missing}"
+        )
+    return [name_to_idx[ch] for ch in target_channels]
