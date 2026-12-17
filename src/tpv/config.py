@@ -1,6 +1,8 @@
 """Project-wide configuration, paths, and signal-processing constants."""
 
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 # Paths
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -79,3 +81,108 @@ RUN_TO_TASK = {
 # Real-time simulation and grading constraints
 STREAM_DELAY_S = 2.0
 ACCURACY_THRESHOLD = 0.60
+
+# Active runs, development split, channel subsets, and 6 motor experiments
+ACTIVE_RUNS: tuple[int, ...] = tuple(range(3, 15))
+DEV_SUBJECTS: tuple[int, ...] = tuple(range(1, N_SUBJECTS + 1, 5))
+
+CHANNEL_SETS: dict[str, tuple[str, ...] | None] = {
+    "all_64": None,
+    "motor_21": (
+        "FC5",
+        "FC3",
+        "FC1",
+        "FCz",
+        "FC2",
+        "FC4",
+        "FC6",
+        "C5",
+        "C3",
+        "C1",
+        "Cz",
+        "C2",
+        "C4",
+        "C6",
+        "CP5",
+        "CP3",
+        "CP1",
+        "CPz",
+        "CP2",
+        "CP4",
+        "CP6",
+    ),
+    "motor_core_9": (
+        "FC3",
+        "FCz",
+        "FC4",
+        "C3",
+        "Cz",
+        "C4",
+        "CP3",
+        "CPz",
+        "CP4",
+    ),
+}
+
+
+@dataclass(frozen=True)
+class ExperimentSpec:
+    """Definition of one of the 6 binary classification experiments."""
+
+    exp_id: int
+    name: str
+    mode: Literal["cue", "run_pair"]
+    runs: tuple[int, ...]
+    blocks: tuple[tuple[int, ...], ...]
+    class1_runs: tuple[int, ...] = ()
+    class2_runs: tuple[int, ...] = ()
+
+
+EXPERIMENTS: dict[int, ExperimentSpec] = {
+    0: ExperimentSpec(
+        exp_id=0,
+        name="Real Left vs. Right Fist",
+        mode="cue",
+        runs=(3, 7, 11),
+        blocks=((3,), (7,), (11,)),
+    ),
+    1: ExperimentSpec(
+        exp_id=1,
+        name="Imagined Left vs. Right Fist",
+        mode="cue",
+        runs=(4, 8, 12),
+        blocks=((4,), (8,), (12,)),
+    ),
+    2: ExperimentSpec(
+        exp_id=2,
+        name="Real Both Fists vs. Both Feet",
+        mode="cue",
+        runs=(5, 9, 13),
+        blocks=((5,), (9,), (13,)),
+    ),
+    3: ExperimentSpec(
+        exp_id=3,
+        name="Imagined Both Fists vs. Both Feet",
+        mode="cue",
+        runs=(6, 10, 14),
+        blocks=((6,), (10,), (14,)),
+    ),
+    4: ExperimentSpec(
+        exp_id=4,
+        name="Real vs. Imagined (Hands)",
+        mode="run_pair",
+        runs=(3, 4, 7, 8, 11, 12),
+        blocks=((3, 4), (7, 8), (11, 12)),
+        class1_runs=(3, 7, 11),
+        class2_runs=(4, 8, 12),
+    ),
+    5: ExperimentSpec(
+        exp_id=5,
+        name="Real vs. Imagined (Fists/Feet)",
+        mode="run_pair",
+        runs=(5, 6, 9, 10, 13, 14),
+        blocks=((5, 6), (9, 10), (13, 14)),
+        class1_runs=(5, 9, 13),
+        class2_runs=(6, 10, 14),
+    ),
+}

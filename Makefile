@@ -3,7 +3,7 @@ RUN ?= uv run
 SUBJECT ?= 1
 EXP_RUN ?= 4
 
-.PHONY: setup download train predict evaluate visualize notebook clean fclean
+.PHONY: setup download train predict evaluate visualize visualize-filter clean fclean
 
 setup:
 	uv sync
@@ -23,8 +23,8 @@ evaluate:
 visualize:
 	$(RUN) python -m tpv.visualize
 
-notebook:
-	$(RUN) marimo edit notebooks/
+visualize-filter:
+	$(RUN) python -m tpv.visualize --verify-filter
 
 clean:
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +
