@@ -11,10 +11,10 @@ A Brain-Computer Interface (BCI) machine learning pipeline developed for the 42 
 - **Parallel S3 Ingestion:** Created a multi-threaded downloader (`tpv.download`) fetching directly from the AWS PhysioNet mirror into MNE's standard cache directory.
 - **10–10 Electrode Layout:** Mapped the 64 electrode channels onto the international 10–10 system (`colin27_1005` montage).
 
-### 2. Zero-Phase Bandpass Filtering (8.0 – 30.0 Hz)
+### 2. Zero-Phase Bandpass Filtering (Passband Selected Empirically)
 
-- **Target Rhythms (Literature-Based):** Isolated sensorimotor $\mu$ (8–12 Hz) and $\beta$ (13–30 Hz) rhythms, where Event-Related Desynchronization/Synchronization (ERD/ERS) during motor execution and imagery is established in EEG literature (Pfurtscheller & Lopes da Silva, 1999).
-- **Noise Rejection:** Suppressed low-frequency ocular artifacts and DC drift (< 8 Hz) as well as muscle tension EMG and 50/60 Hz powerline hum (> 30 Hz).
+- **Noise Rejection & Rhythm Isolation:** Zero-phase FIR Hamming bandpass filtering suppresses slow drift/ocular artifacts and high-frequency EMG/60 Hz line noise while preserving task-discriminative sensorimotor rhythms ($\mu$ and $\beta$, Pfurtscheller & Lopes da Silva, 1999).
+- **Empirically Tuned Cutoffs:** `src/tpv/config.py` currently defaults to `8.0–30.0 Hz`; candidate passbands (`8–13`, `13–30`, `8–30`, `4–30`, `8–40 Hz`) are evaluated together with channel subsets and CSP `n_components` via `scripts/benchmark.py` (see [docs/benchmark_protocol.md](docs/benchmark_protocol.md)).
 - **Decision (Filter before Epoching):** Filtering is applied to continuous recordings _before_ trial slicing to prevent FIR filter boundary/edge ringing artifacts.
 
 ### 3. Trial Extraction & Labeling
@@ -35,14 +35,19 @@ A Brain-Computer Interface (BCI) machine learning pipeline developed for the 42 
 
 ```
 src/tpv/
-├── config.py         # Global paths, hardware parameters, and filter constants
+├── config.py         # Global paths, hardware parameters, and benchmark grids
 ├── download.py       # High-speed AWS S3 parallel dataset downloader
 ├── preprocessing.py  # MNE loading, continuous filtering, and trial epoching
+├── pipeline.py       # scikit-learn CSP + classifier pipeline factory
 ├── spectral.py         # Unfiltered Welch PSD and class-discriminability (r²) math
 ├── plots_discovery.py  # Multi-subject raw frequency-band discovery plots
 ├── plots_filter.py     # Post-decision raw vs. filtered verification plots
 ├── visualize.py      # Standalone CLI driver for Section V.1.1 ('make visualize')
 └── cli.py            # CLI entrypoint for train and prediction
+scripts/
+└── benchmark.py      # Empirical grid benchmark ('make benchmark')
+docs/
+└── benchmark_protocol.md  # Methodology and selection criteria
 ```
 
 ---
@@ -58,6 +63,9 @@ make download SUBJECT=1
 
 # 3. Generate Section V.1.1 diagnostic figures into plots/
 make visualize
+
+# 4. Run empirical benchmark (freq_band × channel_set × n_components)
+make benchmark
 ```
 
 ---

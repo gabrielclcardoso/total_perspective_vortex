@@ -9,6 +9,7 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT_DIR / "data"
 MODELS_DIR = ROOT_DIR / "models"
 PLOTS_DIR = ROOT_DIR / "plots"
+RESULTS_DIR = ROOT_DIR / "results"
 
 # Dataset dimensions and hardware specifications
 N_SUBJECTS = 109
@@ -16,8 +17,7 @@ N_CHANNELS = 64
 SFREQ = 160.0  # Hz
 MONTAGE_NAME = "colin27_1005"  # Standard 10-10 electrode montage for PhysioNet EEGBCI
 
-# 8.0 - 30.0 Hz isolates sensorimotor mu (8-12 Hz) and beta (13-30 Hz) rhythms
-# while eliminating ocular / slow drift artifacts (< 8 Hz) and muscle EMG / line noise (> 30 Hz)
+# Current default bandpass cutoffs (Hz); finalized empirically via scripts/benchmark.py
 L_FREQ = 8.0  # Hz
 H_FREQ = 30.0  # Hz
 FIR_DESIGN = "firwin"
@@ -82,9 +82,19 @@ RUN_TO_TASK = {
 STREAM_DELAY_S = 2.0
 ACCURACY_THRESHOLD = 0.60
 
-# Active runs, development split, channel subsets, and 6 motor experiments
+# Active runs, development split, 128 Hz edge cases, and benchmark grids
 ACTIVE_RUNS: tuple[int, ...] = tuple(range(3, 15))
 DEV_SUBJECTS: tuple[int, ...] = tuple(range(1, N_SUBJECTS + 1, 5))
+EDGE_CASE_128HZ_SUBJECTS: tuple[int, ...] = (88, 92, 100)
+
+FREQ_BANDS: dict[str, tuple[float, float]] = {
+    "8-13": (8.0, 13.0),
+    "13-30": (13.0, 30.0),
+    "8-30": (8.0, 30.0),
+    "4-30": (4.0, 30.0),
+    "8-40": (8.0, 40.0),
+}
+N_COMPONENTS_GRID: tuple[int, ...] = (2, 4, 6, 8)
 
 CHANNEL_SETS: dict[str, tuple[str, ...] | None] = {
     "all_64": None,

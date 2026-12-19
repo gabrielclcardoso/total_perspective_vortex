@@ -3,7 +3,7 @@ RUN ?= uv run
 SUBJECT ?= 1
 EXP_RUN ?= 4
 
-.PHONY: setup download train predict evaluate visualize visualize-filter clean fclean
+.PHONY: setup download train predict evaluate visualize visualize-filter benchmark clean fclean
 
 setup:
 	uv sync
@@ -25,6 +25,9 @@ visualize:
 
 visualize-filter:
 	$(RUN) python -m tpv.visualize --verify-filter
+
+benchmark:
+	$(RUN) python scripts/benchmark.py
 
 clean:
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +
