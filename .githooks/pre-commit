@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+staged_py=()
+while IFS= read -r -d '' file; do
+    staged_py+=("$file")
+done < <(git diff --cached --name-only -z --diff-filter=ACMR -- '*.py')
+
+if [ ${#staged_py[@]} -eq 0 ]; then
+    exit 0
+fi
+
+run_tool() {
+    local tool="$1"
+    shift
+    if command -v "$tool" >/dev/null 2>&1; then
+        "$tool" "$@"
+    elif [ -x ".venv/bin/$tool" ]; then
+        ".venv/bin/$tool" "$@"
+    elif command -v uvx >/dev/null 2>&1; then
+        uvx "$tool" "$@"
+    else
+        echo "pre-commit: '$tool' not found (install $tool or uv)" >&2
+        exit 1
+    fi
+}
+
+pyright_args=()
+if [ -x ".venv/bin/python" ]; then
+    pyright_args+=(--pythonpath .venv/bin/python)
+fi
+
+echo "pre-commit: running ruff check on ${#staged_py[@]} staged Python file(s)..."
+run_tool ruff check "${staged_py[@]}"
+
+echo "pre-commit: running ruff format --check..."
+run_tool ruff format --check "${staged_py[@]}"
+
+echo "pre-commit: running pyright..."
+run_tool pyright "${pyright_args[@]}" "${staged_py[@]}"

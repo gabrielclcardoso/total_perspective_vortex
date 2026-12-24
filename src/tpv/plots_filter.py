@@ -87,7 +87,8 @@ def plot_frequency_domain(
     spec_raw = raw.compute_psd(**psd_kw)
     p_raw, freqs = spec_raw.get_data(return_freqs=True)
     p_raw_db = psd_to_db(p_raw)
-    p_filt_db = psd_to_db(raw_filt.compute_psd(**psd_kw).get_data())
+    p_filt, _ = raw_filt.compute_psd(**psd_kw).get_data(return_freqs=True)
+    p_filt_db = psd_to_db(p_filt)
 
     fig, axes = plt.subplots(1, len(spec_raw.ch_names), figsize=(15, 4.5), sharey=True)
     for i, (ax, ch) in enumerate(

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.axes import Axes
 
 from tpv.config import EXPERIMENTS
 from tpv.preprocessing import resolve_channel_indices
@@ -19,7 +20,7 @@ HEATMAP_REGIONS = (
 )
 
 
-def _draw_band_lines(ax: plt.Axes, *, label_bands: bool = False) -> None:
+def _draw_band_lines(ax: Axes, *, label_bands: bool = False) -> None:
     kw = {"transform": ax.get_xaxis_transform(), "va": "top", "color": "#444444"}
     for freq in (4.0, 8.0, 12.0, 30.0, 60.0):
         ax.axvline(freq, color="#555555", linestyle=":", lw=0.9, alpha=0.65)
@@ -186,7 +187,7 @@ def plot_channel_freq_r2_heatmaps(stats: BandStats, out_path: Path) -> None:
     if im is not None:
         fig.colorbar(
             im,
-            cax=fig.add_axes([0.92, 0.14, 0.015, 0.74]),
+            cax=fig.add_axes((0.92, 0.14, 0.015, 0.74)),
             label="Cross-Subject Mean r²",
         )
     fig.suptitle(
