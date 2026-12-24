@@ -119,21 +119,46 @@ uv run python scripts/benchmark.py 1
 
 ---
 
-## 8. Results Log *(To Be Populated After Reviewing Benchmark Output)*
+## 8. Results Log
 
 ### Development Set Summary (22 Dev Subjects — `LeaveOneGroupOut`)
 
+All 60 tested configurations in [`results/benchmark_dev.csv`](../results/benchmark_dev.csv) exceeded the 60% threshold on the 22-subject development set, ranging from `0.6024` (`8-13 / motor_21 / k=2`) to `0.6714` (`8-30 / all_64 / k=8`). The `8–30 Hz` ($\mu + \beta$) band swept the top 4 ranks, while `8–13 Hz` ($\mu$ only) clustered at the bottom.
+
+Top 5 configurations:
+
 | Band (Hz) | Channel Set | `n_components` | Exp 0 | Exp 1 | Exp 2 | Exp 3 | Exp 4 | Exp 5 | **6-Exp Mean** | Std (Subjects) |
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| *TBD* | *TBD* | *TBD* | — | — | — | — | — | — | — | — |
+| `8-30` | `all_64` | `8` | 0.6676 | 0.6201 | 0.7646 | 0.6805 | 0.6365 | 0.6592 | **0.6714** | 0.0931 |
+| `8-30` | `motor_core_9` | `6` | 0.6688 | 0.5988 | 0.7769 | 0.6605 | 0.6148 | 0.6668 | 0.6644 | 0.0806 |
+| `8-30` | `motor_21` | `6` | 0.6785 | 0.6093 | 0.7735 | 0.6556 | 0.6171 | 0.6419 | 0.6626 | 0.0891 |
+| `8-30` | `all_64` | `6` | 0.6525 | 0.6078 | 0.7680 | 0.6563 | 0.6334 | 0.6579 | 0.6626 | 0.0956 |
+| `13-30` | `motor_21` | `4` | 0.6828 | 0.6262 | 0.8131 | 0.6344 | 0.5896 | 0.6277 | 0.6623 | 0.0819 |
+
+### Paired Finalist Comparison (`scripts/final_decision.py` → `results/final_decision_dev.csv`)
+
+To compare the top two finalists (#1 `8-30 / all_64 / k=8` vs. #2 `8-30 / motor_core_9 / k=6`) without touching the 87 held-out subjects, per-subject paired scores were evaluated across the same 22 dev subjects:
+
+| Candidate | Mean | Std | Median | Min (Subject) | Max (Subject) | Subjects ≥ 0.60 |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `all_64` (`k=8`) | **0.6714** | 0.0931 | 0.6636 | 0.5333 (`S096`) | **0.8389** (`S031`) | 16 / 22 |
+| `motor_core_9` (`k=6`) | 0.6644 | **0.0806** | **0.6639** | **0.5497** (`S051`) | 0.7907 (`S081`) | **17 / 22** |
+
+- **Paired difference (`all_64 / k=8 − motor_core_9 / k=6`):** mean `+0.0070` (`+0.70%`), median `+0.0056`, paired std `0.0531`, paired SEM `0.0113`, win/loss `12` vs. `10` (`0` ties).
+- **Paired significance tests:** paired *t*-test `t = +0.6180` (`p = 0.5432`), Wilcoxon signed-rank `p = 0.6377`.
+- **Per-experiment pattern:** `all_64 / k=8` outperforms `motor_core_9 / k=6` by `+2.0–2.2%` on the harder imagined and real-vs-imagined experiments (`exp_1`: `0.6201` vs. `0.5988`; `exp_3`: `0.6805` vs. `0.6605`; `exp_4`: `0.6365` vs. `0.6148`) and keeps all 6 experiments above 60%, while `motor_core_9 / k=6` is slightly stronger on `exp_2` (`0.7769` vs. `0.7646`).
 
 ### 128 Hz Edge-Case Verification (`S088`, `S092`, `S100`)
 
-- **Status:** *Pending*
+- **Status:** *Pending* (run `uv run python scripts/benchmark.py edge`).
 
 ### Chosen Configuration & Rationale
 
-- **Selected `freq_band`:** *TBD*
-- **Selected `channel_set`:** *TBD*
-- **Selected `n_components`:** *TBD*
-- **Notes:** *TBD*
+- **Selected `freq_band`:** `8-30` (`L_FREQ = 8.0 Hz`, `H_FREQ = 30.0 Hz`)
+- **Selected `channel_set`:** `all_64` (all 64 EEG electrodes)
+- **Selected `n_components`:** `8`
+- **Notes:**
+  - Ranks #1 outright on the primary criterion (`0.6714` 6-experiment dev mean), `+0.70%` ahead of #2 (`motor_core_9 / k=6`) — exceeding the pre-registered `0.5%` tie-breaker threshold.
+  - Keeps every individual experiment above 60% (`exp_1 = 0.6201` lowest), with its largest gains on the harder imagined tasks (`exp_1`, `exp_3`, `exp_4`).
+  - Paired analysis shows its higher between-subject `std` (`0.0931` vs. `0.0806`) is driven primarily by higher upside on strong subjects (`max 0.8389` vs. `0.7907`) rather than systemic collapse on weak subjects.
+  - *Methodological note:* The paired difference falls within 1 paired SEM (`0.70% < 1.13%`, `p = 0.5432`), so the two finalists are statistically close on `n = 22`. `all_64 / k=8` is locked in per the pre-registered rule without peeking at the 87 held-out test subjects. (In the custom `csp.py` implementation, include mild covariance regularization or truncated whitening to keep `64×64` covariance inversion numerically well-conditioned across all 109 subjects.)

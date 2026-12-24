@@ -14,7 +14,7 @@ A Brain-Computer Interface (BCI) machine learning pipeline developed for the 42 
 ### 2. Zero-Phase Bandpass Filtering (Passband Selected Empirically)
 
 - **Noise Rejection & Rhythm Isolation:** Zero-phase FIR Hamming bandpass filtering suppresses slow drift/ocular artifacts and high-frequency EMG/60 Hz line noise while preserving task-discriminative sensorimotor rhythms ($\mu$ and $\beta$, Pfurtscheller & Lopes da Silva, 1999).
-- **Empirically Tuned Cutoffs:** `src/tpv/config.py` currently defaults to `8.0–30.0 Hz`; candidate passbands (`8–13`, `13–30`, `8–30`, `4–30`, `8–40 Hz`) are evaluated together with channel subsets and CSP `n_components` via `scripts/benchmark.py` (see [docs/benchmark_protocol.md](docs/benchmark_protocol.md)).
+- **Empirically Selected Defaults:** `8.0–30.0 Hz`, `all_64` channels, and CSP `n_components = 8` (achieving `67.14%` 6-experiment mean accuracy on the 22 development subjects) were selected via `scripts/benchmark.py` and verified with a paired finalist comparison in `scripts/final_decision.py` (see [docs/benchmark_protocol.md](docs/benchmark_protocol.md)).
 - **Decision (Filter before Epoching):** Filtering is applied to continuous recordings _before_ trial slicing to prevent FIR filter boundary/edge ringing artifacts.
 
 ### 3. Trial Extraction & Labeling
@@ -45,7 +45,8 @@ src/tpv/
 ├── visualize.py      # Standalone CLI driver for Section V.1.1 ('make visualize')
 └── cli.py            # CLI entrypoint for train and prediction
 scripts/
-└── benchmark.py      # Empirical grid benchmark ('make benchmark')
+├── benchmark.py      # Empirical grid benchmark ('make benchmark')
+└── final_decision.py # Paired per-subject finalist comparison on dev subjects
 docs/
 └── benchmark_protocol.md  # Methodology and selection criteria
 ```
