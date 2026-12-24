@@ -35,8 +35,20 @@ def main(argv: Sequence[str] | None = None) -> None:
     if args.verify_filter:
         raw = load_raw(args.subject, args.run)
         raw_filt = filter_raw(raw)
-        plot_time_domain(raw, raw_filt, PLOTS_DIR / "raw_vs_filtered_time.png")
-        plot_frequency_domain(raw, raw_filt, PLOTS_DIR / "raw_vs_filtered_psd.png")
+        plot_time_domain(
+            raw,
+            raw_filt,
+            PLOTS_DIR / "raw_vs_filtered_time.png",
+            subject=args.subject,
+            run=args.run,
+        )
+        plot_frequency_domain(
+            raw,
+            raw_filt,
+            PLOTS_DIR / "raw_vs_filtered_psd.png",
+            subject=args.subject,
+            run=args.run,
+        )
     else:
         stats = collect_band_stats()
         plot_raw_psd_vs_discriminability(

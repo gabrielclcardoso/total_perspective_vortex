@@ -13,8 +13,18 @@ CHANNELS = ("C3", "Cz", "C4")
 EVENT_COLORS = {"T0": "#7f7f7f", "T1": "#2ca02c", "T2": "#ff7f0e"}
 
 
+def _recording_tag(subject: int | None, run: int | None) -> str:
+    if subject is not None and run is not None:
+        return f" — S{subject:03d} R{run:02d}"
+    return ""
+
+
 def plot_time_domain(
-    raw: mne.io.BaseRaw, raw_filt: mne.io.BaseRaw, out_path: Path
+    raw: mne.io.BaseRaw,
+    raw_filt: mne.io.BaseRaw,
+    out_path: Path,
+    subject: int | None = None,
+    run: int | None = None,
 ) -> None:
     """Save 0–12s side-by-side raw vs. filtered traces for C3/Cz/C4."""
     t_end = min(12.0, raw.times[-1])
@@ -62,7 +72,7 @@ def plot_time_domain(
     axes[-1, 0].set_xlabel("Time (s)")
     axes[-1, 1].set_xlabel("Time (s)")
     fig.suptitle(
-        f"Time-Domain Waveforms (Raw vs. Bandpass [0.0s – {t_end:.1f}s])",
+        f"Time-Domain Waveforms (Raw vs. Bandpass [0.0s – {t_end:.1f}s]){_recording_tag(subject, run)}",
         fontsize=12,
         fontweight="bold",
     )
@@ -72,7 +82,11 @@ def plot_time_domain(
 
 
 def plot_frequency_domain(
-    raw: mne.io.BaseRaw, raw_filt: mne.io.BaseRaw, out_path: Path
+    raw: mne.io.BaseRaw,
+    raw_filt: mne.io.BaseRaw,
+    out_path: Path,
+    subject: int | None = None,
+    run: int | None = None,
 ) -> None:
     """Save raw vs. filtered Welch PSD comparison for C3/Cz/C4."""
     fmax = raw.info["sfreq"] / 2
@@ -149,7 +163,7 @@ def plot_frequency_domain(
         ax.legend(fontsize=8, loc="lower left")
 
     fig.suptitle(
-        "Frequency Domain: Welch Power Spectral Density (Raw vs. Filtered)",
+        f"Frequency Domain: Welch Power Spectral Density (Raw vs. Filtered){_recording_tag(subject, run)}",
         fontsize=12,
         fontweight="bold",
     )
