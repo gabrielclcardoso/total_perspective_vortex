@@ -7,6 +7,7 @@ EXP_RUN ?= 4
 
 setup:
 	uv sync
+	git config core.hooksPath .githooks
 
 download:
 	$(RUN) python -m tpv.download --subjects $(SUBJECT)

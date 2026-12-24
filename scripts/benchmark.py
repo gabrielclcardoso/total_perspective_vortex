@@ -75,7 +75,7 @@ def evaluate_subject(subject: int) -> dict[tuple[str, str, int], list[float]]:
                         y,
                         groups=groups,
                         cv=logo,
-                        error_score="raise",
+                        error_score="raise",  # type: ignore[arg-type]
                     )
                     assert np.isfinite(folds).all(), (
                         f"Non-finite score on S{subject:03d} exp {eid}"

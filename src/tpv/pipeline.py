@@ -10,13 +10,15 @@ from sklearn.base import BaseEstimator, ClassifierMixin, TransformerMixin
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 from sklearn.pipeline import Pipeline
 
+from tpv.config import N_COMPONENTS
+
 mne.set_log_level("ERROR")
 
 
 def create_pipeline(
     csp: TransformerMixin | BaseEstimator | None = None,
     classifier: ClassifierMixin | BaseEstimator | None = None,
-    n_components: int = 6,
+    n_components: int = N_COMPONENTS,
 ) -> Pipeline:
     """Create the scikit-learn BCI Pipeline."""
 

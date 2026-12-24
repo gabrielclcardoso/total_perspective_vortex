@@ -17,9 +17,11 @@ N_CHANNELS = 64
 SFREQ = 160.0  # Hz
 MONTAGE_NAME = "colin27_1005"  # Standard 10-10 electrode montage for PhysioNet EEGBCI
 
-# Current default bandpass cutoffs (Hz); finalized empirically via scripts/benchmark.py
+# Empirically selected defaults (22 dev subjects; see docs/benchmark_protocol.md & results/benchmark_dev.csv)
 L_FREQ = 8.0  # Hz
 H_FREQ = 30.0  # Hz
+CHANNEL_SET = "all_64"
+N_COMPONENTS = 8
 FIR_DESIGN = "firwin"
 FIR_WINDOW = "hamming"
 
