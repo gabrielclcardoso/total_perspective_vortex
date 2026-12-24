@@ -150,7 +150,8 @@ To compare the top two finalists (#1 `8-30 / all_64 / k=8` vs. #2 `8-30 / motor_
 
 ### 128 Hz Edge-Case Verification (`S088`, `S092`, `S100`)
 
-- **Status:** *Pending* (run `uv run python scripts/benchmark.py edge`).
+- **Status:** **Passed** (`uv run python scripts/benchmark.py edge` → [`results/benchmark_edge.csv`](../results/benchmark_edge.csv)) — zero filter/covariance errors and all finite CV scores across all 60 configurations on the 128 Hz recordings.
+- **Selected config (`8-30 / all_64 / k=8`):** `0.6648` 6-experiment mean accuracy (`std = 0.0079` across the 3 subjects; `exp_0 = 0.6369`, `exp_1 = 0.5073`, `exp_2 = 0.7373`, `exp_3 = 0.6788`, `exp_4 = 0.7057`, `exp_5 = 0.7230`).
 
 ### Chosen Configuration & Rationale
 
