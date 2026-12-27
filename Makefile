@@ -1,16 +1,11 @@
 RUN ?= uv run
+SUBJECT ?= 4
+EXP_RUN ?= 14
 
-SUBJECT ?= 1
-EXP_RUN ?= 4
-
-.PHONY: setup download train predict evaluate visualize visualize-filter benchmark clean fclean
+.PHONY: setup train predict evaluate visualize benchmark clean fclean
 
 setup:
 	uv sync
-	git config core.hooksPath .githooks
-
-download:
-	$(RUN) python -m tpv.download --subjects $(SUBJECT)
 
 train:
 	$(RUN) python mybci.py $(SUBJECT) $(EXP_RUN) train
@@ -22,10 +17,7 @@ evaluate:
 	$(RUN) python mybci.py
 
 visualize:
-	$(RUN) python -m tpv.visualize
-
-visualize-filter:
-	$(RUN) python -m tpv.visualize --verify-filter
+	$(RUN) python visualize.py --subject $(SUBJECT) --run $(EXP_RUN)
 
 benchmark:
 	$(RUN) python scripts/benchmark.py
