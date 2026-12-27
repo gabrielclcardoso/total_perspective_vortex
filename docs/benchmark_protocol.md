@@ -1,8 +1,8 @@
 # Empirical Benchmarking Protocol — BCI Pipeline
 
-This document defines **how frequency passband, channel subset, and CSP `n_components` are selected empirically** before finalizing `src/tpv/config.py`, `train.py`, `predict.py`, and the custom `CSP` implementation (`csp.py`).
+This document records **how frequency passband, channel subset, and CSP `n_components` were selected empirically** before locking the defaults in `preprocessing.py` and implementing the custom `CSP` transformer (`csp.py`).
 
-Writing this protocol before locking parameters avoids post-hoc cherry-picking and provides a minimal, reproducible harness (`scripts/benchmark.py`) that stays simple and easy to re-run.
+Writing this protocol before locking parameters avoided post-hoc cherry-picking and provides a reproducible harness (`scripts/benchmark.py` and `scripts/final_decision.py`) documenting how the final pipeline parameters were chosen.
 
 ---
 
@@ -14,18 +14,13 @@ Writing this protocol before locking parameters avoids post-hoc cherry-picking a
 - **Fixed Controls:**
   - Filter family: zero-phase FIR Hamming bandpass applied to continuous recordings **before** epoching (to avoid trial-edge ringing artifacts).
   - Epoch window: `t ∈ [0.0 s, 4.0 s]` relative to cue onset; `T0` rest discarded; `T1`/`T2` mapped to `{1, 2}`.
-  - Pipeline estimator: `mne.decoding.CSP(n_components=k, log=True, norm_trace=False)` + `LinearDiscriminantAnalysis()`.
+  - Pipeline estimator: `mne.decoding.CSP(n_components=k, log=True, norm_trace=False)` + `LinearDiscriminantAnalysis()` was used during the initial parameter-selection runs logged in `results/*.csv`; the final production pipeline (and current `scripts/*.py`) replaces it with our custom `csp.CSP` implementation, achieving `0.6621` 6-experiment mean accuracy across all 109 subjects.
 
 ---
 
-## 2. Motivation from Raw Spectral Discovery
+## 2. Motivation from Spectral Inspection
 
-The unfiltered frequency-band discovery plots (`make visualize`, `n = 22` dev subjects, no pre-filtering) motivate testing frequency passbands as a parameter rather than hardcoding `8–30 Hz`:
-
-- **[`plots/raw_psd_vs_discriminability.png`](../plots/raw_psd_vs_discriminability.png):** Shows the classic $1/f$ low-frequency drift power and a sharp `60 Hz` mains spike. While motor execution/imagery tasks (Exp 0–3) show discriminability peaks in the $\mu$ (`8–12 Hz`) and $\beta$ (`13–30 Hz`) ranges, real vs. imagined tasks (Exp 4–5) also show elevated separability below `8 Hz` and above `30 Hz`.
-- **[`plots/raw_channel_freq_r2_heatmaps.png`](../plots/raw_channel_freq_r2_heatmaps.png):** Shows that Exp 0–3 separability concentrates in sensorimotor $\mu$/$\beta$ bands, whereas Exp 4–5 exhibit strong frontal `< 8 Hz` activity (consistent with ocular/slow-drift differences) and peripheral/broadband `> 30 Hz` activity (consistent with EMG/muscle differences), plus the `60 Hz` line-noise artifact.
-
-Because different bands trade off genuine sensorimotor signal against non-cortical artifacts, we evaluate five candidate passbands directly with cross-validation (all capped at `≤ 40 Hz` to stay well below the `60 Hz` powerline spike and the `64 Hz` Nyquist limit of the `128 Hz` subjects).
+Sensorimotor rhythms ($\mu$: `8–12 Hz`, $\beta$: `13–30 Hz`) sit between low-frequency $1/f$ / ocular drift (`< 8 Hz`) and high-frequency EMG + `60 Hz` powerline noise (`> 30 Hz`). Rather than hardcoding `8–30 Hz` blindly, we evaluated five candidate passbands directly with cross-validation (all capped at `≤ 40 Hz` to stay well below the `60 Hz` powerline spike and the `64 Hz` Nyquist limit of the `128 Hz` subjects).
 
 ---
 
@@ -67,7 +62,7 @@ To avoid overfitting parameters to the full 109-subject dataset:
 
 ## 6. Experimental Grid & Usage
 
-A single combined 3D grid evaluates **5 × 3 × 4 = 60 configurations** (defined in `src/tpv/config.py`):
+A single combined 3D grid evaluates **5 × 3 × 4 = 60 configurations** (defined in `scripts/benchmark.py`):
 
 - **`FREQ_BANDS` (5 candidates, Hz):**
   - `8-13`: `(8.0, 13.0)` — $\mu$ only
@@ -113,9 +108,9 @@ uv run python scripts/benchmark.py 1
    3. Fewer channels.
 3. **Note on `4-30` and `8-40`:** If a wider band wins solely due to Exp 4–5 while degrading Exp 0–3, review the per-experiment columns in the table before locking `L_FREQ` / `H_FREQ` to ensure the gain comes from valid motor signal rather than EOG/EMG artifacts.
 4. **After locking parameters:**
-   - Update `L_FREQ` and `H_FREQ` in `src/tpv/config.py`.
-   - Run `make visualize-filter` to generate before-vs-after time-domain and PSD verification plots (`raw_vs_filtered_time.png`, `raw_vs_filtered_psd.png`).
-   - Proceed with `train.py` / `predict.py` (Policy C1: train and cross-validate on the 2 sibling runs, keeping the target run untouched for chronological playback).
+   - Lock `L_FREQ`, `H_FREQ`, and `N_COMPONENTS` in `preprocessing.py`.
+   - Run `python visualize.py` (or `make visualize`) to generate before-vs-after time-domain and PSD verification plots (`raw_vs_filtered_time.png`, `raw_vs_filtered_psd.png`).
+   - Run `train.py` / `predict.py` via `mybci.py` (train and cross-validate on the 2 sibling runs, keeping the target run untouched for on-demand playback).
 
 ---
 

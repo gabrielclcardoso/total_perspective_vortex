@@ -1,4 +1,6 @@
-"""Training: cross_val_score on the whole pipeline, then fit and save it."""
+"""Training (cross_val_score + fit) and full 109-subject × 6-experiment evaluation."""
+
+from __future__ import annotations
 
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -7,27 +9,18 @@ import joblib
 import numpy as np
 from sklearn.model_selection import LeaveOneGroupOut, StratifiedKFold, cross_val_score
 
-from tpv.config import (
+from csp import make_pipeline
+from preprocessing import (
     ACTIVE_RUNS,
     EXPERIMENTS,
     MODELS_DIR,
     N_SUBJECTS,
     RUN_TO_TASK,
     TASK_RUNS,
+    assemble_experiment_data,
+    load_run_epochs,
+    validate_subject_run,
 )
-from tpv.pipeline import create_pipeline
-from tpv.preprocessing import assemble_experiment_data, load_and_preprocess_runs
-
-
-def validate_subject_run(subject: int, run: int) -> None:
-    """Validate subject ID (1..109) and task run ID (3..14, excluding baselines)."""
-    if not (1 <= subject <= N_SUBJECTS):
-        raise ValueError(f"Subject must be between 1 and {N_SUBJECTS}, got {subject}.")
-    if run not in RUN_TO_TASK:
-        raise ValueError(
-            "Run must be a valid task run (3..14, excluding baseline runs 1 and 2), "
-            f"got {run}."
-        )
 
 
 def get_model_path(subject: int, run: int) -> Path:
@@ -39,55 +32,39 @@ def train(subject: int, run: int) -> float:
     """Cross-validate on sibling runs, fit final pipeline, and save to disk."""
     validate_subject_run(subject, run)
     train_runs = [r for r in TASK_RUNS[RUN_TO_TASK[run]] if r != run]
-    run_parts = [load_and_preprocess_runs(subject, [r])[:2] for r in train_runs]
-    X = np.concatenate([part[0] for part in run_parts], axis=0)
-    y = np.concatenate([part[1] for part in run_parts], axis=0)
+    parts = [load_run_epochs(subject, r) for r in train_runs]
+    X = np.concatenate([p[0] for p in parts], axis=0)
+    y = np.concatenate([p[1] for p in parts], axis=0)
 
     cv = StratifiedKFold(n_splits=5, shuffle=True)
-    scores = cross_val_score(
-        create_pipeline(),
-        X,
-        y,
-        cv=cv,
-        error_score="raise",  # type: ignore[arg-type]
-    )
+    scores = cross_val_score(make_pipeline(), X, y, cv=cv, error_score="raise")
 
-    pipeline = create_pipeline().fit(X, y)
+    pipeline = make_pipeline().fit(X, y)
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
     joblib.dump(pipeline, get_model_path(subject, run))
 
-    scores_str = " ".join(f"{s:.4f}" for s in scores)
     mean_score = float(scores.mean())
-    print(f"[{scores_str}]")
+    print("[" + " ".join(f"{s:.4f}" for s in scores) + "]")
     print(f"cross_val_score: {mean_score:.4f}")
     return mean_score
 
 
 def _evaluate_subject(subject: int) -> list[float]:
-    """Evaluate all 6 experiments for a single subject using LeaveOneGroupOut CV."""
-    run_data: dict[int, tuple[np.ndarray, np.ndarray]] = {
-        run: load_and_preprocess_runs(subject, [run])[:2] for run in ACTIVE_RUNS
-    }
-
+    """Evaluate all 6 experiments for one subject using LeaveOneGroupOut CV."""
+    run_data = {run: load_run_epochs(subject, run) for run in ACTIVE_RUNS}
     logo = LeaveOneGroupOut()
     exp_scores: list[float] = []
     for exp_id in sorted(EXPERIMENTS):
         X, y, groups = assemble_experiment_data(run_data, exp_id)
         folds = cross_val_score(
-            create_pipeline(),
-            X,
-            y,
-            groups=groups,
-            cv=logo,
-            error_score="raise",  # type: ignore[arg-type]
+            make_pipeline(), X, y, groups=groups, cv=logo, error_score="raise"
         )
         exp_scores.append(float(folds.mean()))
-
     return exp_scores
 
 
 def evaluate_all() -> float:
-    """Evaluate all experiments across all subjects in parallel and print summary."""
+    """Evaluate all 6 experiments across all 109 subjects in parallel."""
     subjects = range(1, N_SUBJECTS + 1)
     with ProcessPoolExecutor() as pool:
         mat = np.array(list(pool.map(_evaluate_subject, subjects)), dtype=float)
