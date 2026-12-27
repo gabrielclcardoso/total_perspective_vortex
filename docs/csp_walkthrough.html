@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Common Spatial Patterns (CSP) — 6-Step Walkthrough</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --panel: #f1f3f6;
+    --text: #16181d;
+    --muted: #5b6270;
+    --border: rgba(22, 24, 29, 0.12);
+    --grid: rgba(22, 24, 29, 0.08);
+    --class-a: #2563eb;
+    --class-b: #d92678;
+    --lda: #0f9d58;
+    --accent: #2563eb;
+    --accent-bg: #e8f0fe;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1015;
+      --card: #161922;
+      --panel: #1d212d;
+      --text: #eceef4;
+      --muted: #9aa3b5;
+      --border: rgba(236, 238, 244, 0.14);
+      --grid: rgba(236, 238, 244, 0.09);
+      --class-a: #60a5fa;
+      --class-b: #f472b6;
+      --lda: #34d399;
+      --accent: #60a5fa;
+      --accent-bg: #1e2d4a;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 24px 16px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+
+  .shell {
+    max-width: 920px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  header h1 {
+    margin: 0;
+    font-size: 1.4rem;
+    font-weight: 600;
+  }
+
+  header p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+
+  .step-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .step-tab {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--muted);
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 0.86rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+
+  .step-tab:hover { color: var(--text); }
+
+  .step-tab.is-active {
+    background: var(--accent-bg);
+    color: var(--text);
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+
+  .main {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: stretch;
+  }
+
+  .canvas-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .viewport {
+    position: relative;
+    width: 100%;
+    height: 360px;
+    border-radius: 16px;
+    background: var(--panel);
+    overflow: hidden;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 0.82rem;
+    color: var(--muted);
+    padding-left: 4px;
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .swatch {
+    width: 10px;
+    height: 10px;
+    display: inline-block;
+    border-radius: 50%;
+  }
+
+  .swatch--a { background: var(--class-a); }
+  .swatch--b { background: var(--class-b); border-radius: 2px; transform: rotate(45deg); }
+  .swatch--c { background: var(--muted); }
+  .swatch--lda { width: 14px; height: 2px; border-radius: 2px; background: var(--lda); }
+
+  .status {
+    background: var(--panel);
+    border-radius: 16px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 7px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  .badge-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--class-a);
+  }
+
+  .badge.is-agnostic .badge-dot { background: var(--muted); }
+
+  .status h2 {
+    margin: 0;
+    font-size: 1.12rem;
+    font-weight: 600;
+  }
+
+  .formula {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.85rem;
+    overflow-x: auto;
+  }
+
+  .desc {
+    margin: 0;
+    font-size: 0.92rem;
+    color: var(--text);
+  }
+
+  .takeaway {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .takeaway-label {
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .takeaway-value {
+    font-size: 0.94rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bridge-note {
+    background: var(--accent-bg);
+    border-left: 3px solid var(--accent);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.82rem;
+    color: var(--text);
+  }
+
+  .bridge-note.is-hidden { display: none; }
+
+  footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .nav {
+    display: flex;
+    gap: 8px;
+  }
+
+  .btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 0.88rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .btn:hover:not(:disabled) { border-color: var(--accent); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn--primary {
+    background: var(--accent);
+    color: #ffffff;
+    border-color: transparent;
+  }
+
+  .peek-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.84rem;
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .peek-toggle input {
+    accent-color: var(--accent);
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+  }
+
+  @media (max-width: 720px) {
+    .main { grid-template-columns: 1fr; }
+    .viewport { height: 310px; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <h1>Common Spatial Patterns (CSP) — 2-Channel Walkthrough</h1>
+    <p>How CSP simultaneously diagonalizes two class covariances and extracts log-variance features for LDA.</p>
+  </header>
+
+  <div class="step-bar" role="tablist" aria-label="CSP Steps">
+    <button type="button" class="step-tab is-active" role="tab" aria-selected="true" data-step="1">1. Raw EEG</button>
+    <button type="button" class="step-tab" role="tab" aria-selected="false" data-step="2">2. Covariances</button>
+    <button type="button" class="step-tab" role="tab" aria-selected="false" data-step="3">3. Join &amp; Rotate</button>
+    <button type="button" class="step-tab" role="tab" aria-selected="false" data-step="4">4. Whiten</button>
+    <button type="button" class="step-tab" role="tab" aria-selected="false" data-step="5">5. CSP Axes</button>
+    <button type="button" class="step-tab" role="tab" aria-selected="false" data-step="6">6. Log-Var &amp; LDA</button>
+  </div>
+
+  <div class="main">
+    <div class="canvas-col">
+      <div class="viewport">
+        <canvas id="cspCanvas"></canvas>
+      </div>
+      <div class="legend">
+        <span class="legend-item"><span class="swatch swatch--a"></span>Class A</span>
+        <span class="legend-item"><span class="swatch swatch--b"></span>Class B</span>
+        <span class="legend-item"><span class="swatch swatch--c"></span>Composite Σ_c</span>
+        <span class="legend-item"><span class="swatch swatch--lda"></span>LDA Boundary (Step 6)</span>
+      </div>
+    </div>
+
+    <aside class="status">
+      <div class="badge" id="modeBadge">
+        <span class="badge-dot"></span>
+        <span id="modeText">CLASS-AWARE</span>
+      </div>
+      <h2 id="stepTitle"></h2>
+      <div class="formula" id="stepFormula"></div>
+      <p class="desc" id="stepDesc"></p>
+      <div class="bridge-note is-hidden" id="bridgeNote"></div>
+      <div class="takeaway">
+        <span class="takeaway-label" id="takeawayLabel">Key Invariant</span>
+        <span class="takeaway-value" id="takeawayValue"></span>
+      </div>
+    </aside>
+  </div>
+
+  <footer>
+    <div class="nav">
+      <button type="button" class="btn" id="btnPrev" disabled>Previous</button>
+      <button type="button" class="btn btn--primary" id="btnNext">Next Step</button>
+      <button type="button" class="btn" id="btnReplay">Replay</button>
+    </div>
+    <label class="peek-toggle">
+      <input type="checkbox" id="peekToggle">
+      <span>Peek at hidden classes (Steps 3–4)</span>
+    </label>
+  </footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // --- 2x2 Linear Algebra ---
+  const matMul = (A, B) => [
+    [A[0][0] * B[0][0] + A[0][1] * B[1][0], A[0][0] * B[0][1] + A[0][1] * B[1][1]],
+    [A[1][0] * B[0][0] + A[1][1] * B[1][0], A[1][0] * B[0][1] + A[1][1] * B[1][1]],
+  ];
+  const matT = (A) => [[A[0][0], A[1][0]], [A[0][1], A[1][1]]];
+  const matVec = (A, v) => [A[0][0] * v[0] + A[0][1] * v[1], A[1][0] * v[0] + A[1][1] * v[1]];
+  const matScale = (A, s) => [[A[0][0] * s, A[0][1] * s], [A[1][0] * s, A[1][1] * s]];
+  const matAdd = (A, B) => [[A[0][0] + B[0][0], A[0][1] + B[0][1]], [A[1][0] + B[1][0], A[1][1] + B[1][1]]];
+  const conj = (A, S) => matMul(matMul(A, S), matT(A));
+  const rotMat = (th) => [[Math.cos(th), -Math.sin(th)], [Math.sin(th), Math.cos(th)]];
+
+  function eigSym2x2(S) {
+    const a = S[0][0], b = S[0][1], d = S[1][1];
+    const tr = a + d, diff = a - d;
+    const disc = Math.sqrt(diff * diff + 4 * b * b);
+    const l1 = 0.5 * (tr + disc), l2 = 0.5 * (tr - disc);
+    const angle = 0.5 * Math.atan2(2 * b, diff);
+    const c = Math.cos(angle), s = Math.sin(angle);
+    return { values: [l1, l2], U: [[c, -s], [s, c]], angle };
+  }
+
+  // --- Deterministic PRNG ---
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function gaussianPairs(n, seed) {
+    const rand = mulberry32(seed);
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const r = Math.sqrt(-2 * Math.log(Math.max(1e-7, rand())));
+      const th = 2 * Math.PI * rand();
+      out.push([r * Math.cos(th), r * Math.sin(th)]);
+    }
+    return out;
+  }
+
+  // --- Toy 2-Channel EEG Covariances & CSP Solution ---
+  const rad = Math.PI / 180;
+  const mix = [
+    [Math.cos(14 * rad), 1.12 * Math.cos(54 * rad)],
+    [Math.sin(14 * rad), 1.12 * Math.sin(54 * rad)],
+  ];
+  const rawA = conj(mix, [[4.5, 0], [0, 1.0]]);
+  const rawB = conj(mix, [[1.0, 0], [0, 4.5]]);
+  const trA = rawA[0][0] + rawA[1][1];
+  const trB = rawB[0][0] + rawB[1][1];
+
+  const SigmaA = matScale(rawA, 1 / trA);
+  const SigmaB = matScale(rawB, 1 / trB);
+  const SigmaC = matAdd(SigmaA, SigmaB);
+
+  const eigC = eigSym2x2(SigmaC);
+  const UcT = matT(eigC.U);
+  const scaleX = 1 / Math.sqrt(eigC.values[0]);
+  const scaleY = 1 / Math.sqrt(eigC.values[1]);
+  const P = matMul([[scaleX, 0], [0, scaleY]], UcT);
+
+  const SA = conj(P, SigmaA);
+  const eigA = eigSym2x2(SA);
+  const W = matMul(matT(eigA.U), P);
+  const finalA = conj(W, SigmaA);
+  const finalB = conj(W, SigmaB);
+
+  // Time samples for Steps 1–5 (160 samples per class)
+  const genA = matMul(mix, [[Math.sqrt(4.5 / trA), 0], [0, Math.sqrt(1.0 / trA)]]);
+  const genB = matMul(mix, [[Math.sqrt(1.0 / trB), 0], [0, Math.sqrt(4.5 / trB)]]);
+  const N_SAMPLES = 160;
+  const samplesA = gaussianPairs(N_SAMPLES, 4219).map((z) => matVec(genA, z));
+  const samplesB = gaussianPairs(N_SAMPLES, 9137).map((z) => matVec(genB, z));
+
+  // Simulated epochs for Step 6: 32 epochs/class -> project via W -> log(var(Z))
+  function simulateLogVarFeatures(gen, seed, nEpochs, nTimes) {
+    const zAll = gaussianPairs(nEpochs * nTimes, seed);
+    const feats = [];
+    for (let e = 0; e < nEpochs; e++) {
+      let sum1 = 0, sum2 = 0, sq1 = 0, sq2 = 0;
+      for (let t = 0; t < nTimes; t++) {
+        const x = matVec(gen, zAll[e * nTimes + t]);
+        const z = matVec(W, x);
+        sum1 += z[0]; sum2 += z[1];
+        sq1 += z[0] * z[0]; sq2 += z[1] * z[1];
+      }
+      const m1 = sum1 / nTimes, m2 = sum2 / nTimes;
+      const v1 = Math.max(1e-9, sq1 / nTimes - m1 * m1);
+      const v2 = Math.max(1e-9, sq2 / nTimes - m2 * m2);
+      feats.push([Math.log(v1), Math.log(v2)]);
+    }
+    return feats;
+  }
+
+  const featsA = simulateLogVarFeatures(genA, 1001, 32, 30);
+  const featsB = simulateLogVarFeatures(genB, 2002, 32, 30);
+
+  // Fit simple 2D LDA boundary on Step 6 log-variance features
+  const mean2 = (arr) => [
+    arr.reduce((s, p) => s + p[0], 0) / arr.length,
+    arr.reduce((s, p) => s + p[1], 0) / arr.length,
+  ];
+  const muA = mean2(featsA);
+  const muB = mean2(featsB);
+  const midpoint = [(muA[0] + muB[0]) / 2, (muA[1] + muB[1]) / 2];
+  const ldaNormal = [muA[0] - muB[0], muA[1] - muB[1]];
+  const ldaNormLen = Math.hypot(ldaNormal[0], ldaNormal[1]);
+  const ldaDir = [-ldaNormal[1] / ldaNormLen, ldaNormal[0] / ldaNormLen];
+
+  const allFeats = featsA.concat(featsB);
+  const featMinX = Math.min(...allFeats.map((p) => p[0])) - 0.35;
+  const featMaxX = Math.max(...allFeats.map((p) => p[0])) + 0.35;
+  const featMinY = Math.min(...allFeats.map((p) => p[1])) - 0.35;
+  const featMaxY = Math.max(...allFeats.map((p) => p[1])) + 0.35;
+
+  function compositeTakeaway(T, peek, suffix = '') {
+    const e = eigSym2x2(conj(T, SigmaC));
+    const base = Math.sqrt(e.values[0] / e.values[1]).toFixed(2) + ' : 1.00';
+    if (!peek) return base + suffix;
+    const deg = angleBetweenDeg(conj(T, SigmaA), conj(T, SigmaB)).toFixed(1);
+    return `${base}   ·   A/B angle: ${deg}°`;
+  }
+
+  // --- Step Metadata ---
+  const STEPS = {
+    1: {
+      mode: 'aware',
+      modeLabel: 'CLASS-AWARE (Using A & B labels)',
+      title: '1. Raw Bandpass-Filtered EEG',
+      formula: 'X_raw  (Ch 1 [C3] vs Ch 2 [C4])',
+      desc: 'Zero-mean 8–30 Hz EEG samples from Class A and Class B overlap heavily on the correlated electrode plane.',
+      takeawayLabel: 'Problem',
+      takeaway: () => 'Both classes overlap at (0, 0) along a shared tilt',
+      bridge: null,
+      xLabel: 'Ch 1 (C3)',
+      yLabel: 'Ch 2 (C4)',
+      duration: 850,
+    },
+    2: {
+      mode: 'aware',
+      modeLabel: 'CLASS-AWARE (Using A & B labels)',
+      title: '2. Estimate Class Covariances',
+      formula: 'Σ_A = mean(cov(X_A)),   Σ_B = mean(cov(X_B))',
+      desc: 'Each class is summarized by its spatial covariance matrix (1-σ ellipses). Their major axes are not orthogonal yet.',
+      takeawayLabel: 'Angle Between A & B Axes',
+      takeaway: (T) => angleBetweenDeg(conj(T, SigmaA), conj(T, SigmaB)).toFixed(1) + '° (correlated)',
+      bridge: null,
+      xLabel: 'Ch 1 (C3)',
+      yLabel: 'Ch 2 (C4)',
+      duration: 650,
+    },
+    3: {
+      mode: 'agnostic',
+      modeLabel: 'CLASS-AGNOSTIC (Composite Σ_c only)',
+      title: '3. Join & Rotate Composite Cloud',
+      formula: 'Σ_c = Σ_A + Σ_B  →  U_cᵀ X',
+      desc: 'Drop labels to form the composite covariance Σ_c, then rotate by its eigenvectors U_cᵀ to align with the axes.',
+      takeawayLabel: 'Composite Aspect Ratio',
+      takeaway: (T, peek) => compositeTakeaway(T, peek),
+      bridge: null,
+      xLabel: 'u₁ (Composite Major)',
+      yLabel: 'u₂ (Composite Minor)',
+      duration: 900,
+    },
+    4: {
+      mode: 'agnostic',
+      modeLabel: 'CLASS-AGNOSTIC (Composite Σ_c only)',
+      title: '4. Whiten Composite to Unit Circle',
+      formula: 'P = Λ_c⁻¹/² U_cᵀ   ⇒   P Σ_c Pᵀ = I',
+      desc: 'Scale each axis by 1/√λ so total variance is 1 in every direction. Now S_A + S_B = I, locking A and B at 90°.',
+      takeawayLabel: 'Composite Aspect Ratio',
+      takeaway: (T, peek) => compositeTakeaway(T, peek, ' (unit circle)'),
+      bridge: null,
+      xLabel: 'Whitened 1',
+      yLabel: 'Whitened 2',
+      duration: 700,
+    },
+    5: {
+      mode: 'aware',
+      modeLabel: 'CLASS-AWARE (Using A & B labels)',
+      title: '5. Rotate onto CSP Axes',
+      formula: 'W = Bᵀ P   ⇒   W Σ_A Wᵀ = Λ_A,  Λ_A + Λ_B = I',
+      desc: 'Rotate by Bᵀ to align A onto Z₁ and B onto Z₂. Maximizing Class A variance automatically minimizes Class B—yet raw samples still overlap at (0, 0).',
+      takeawayLabel: 'Variance Split (A / B)',
+      takeaway: () =>
+        `Z₁: ${finalA[0][0].toFixed(2)} / ${finalB[0][0].toFixed(2)}   ·   ` +
+        `Z₂: ${finalA[1][1].toFixed(2)} / ${finalB[1][1].toFixed(2)}`,
+      bridge: 'In 64-channel EEG: keep only the 4 largest + 4 smallest λ_A filters (discard the 56 middle filters).',
+      xLabel: 'CSP Axis Z₁',
+      yLabel: 'CSP Axis Z₂',
+      duration: 900,
+    },
+    6: {
+      mode: 'aware',
+      modeLabel: 'CLASS-AWARE (Feature Space → LDA)',
+      title: '6. Log-Variance Features & LDA',
+      formula: 'f_j = log(var(Z_j))   for each 4s epoch',
+      desc: 'Collapse each epoch’s time window into one (log Var Z₁, log Var Z₂) point. The overlapping clouds become two Gaussian-like clusters separated by LDA.',
+      takeawayLabel: 'Result',
+      takeaway: () => 'Each epoch = 1 point · Linearly separable by LDA',
+      bridge: 'In our pipeline: 64ch × 4s epoch → 8 CSP log-variance features → LinearDiscriminantAnalysis.',
+      xLabel: 'log(Var Z₁)',
+      yLabel: 'log(Var Z₂)',
+      duration: 750,
+    },
+  };
+
+  // --- Helpers ---
+  function angleBetweenDeg(covA, covB) {
+    const eA = eigSym2x2(covA), eB = eigSym2x2(covB);
+    const dot = Math.abs(eA.U[0][0] * eB.U[0][0] + eA.U[1][0] * eB.U[1][0]);
+    return Math.acos(Math.max(-1, Math.min(1, dot))) * (180 / Math.PI);
+  }
+
+  const easeOut = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
+  const easeInOut = (t) => {
+    const c = Math.max(0, Math.min(1, t));
+    return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
+  };
+
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  function withAlpha(color, alpha) {
+    const s = color.trim();
+    if (s.startsWith('#')) {
+      const hex = s.length === 4 ? s[1]+s[1]+s[2]+s[2]+s[3]+s[3] : s.slice(1);
+      const n = parseInt(hex, 16);
+      return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+    }
+    return color;
+  }
+
+  // --- Canvas & DOM ---
+  const canvas = document.getElementById('cspCanvas');
+  const ctx = canvas.getContext('2d');
+  const tabs = Array.from(document.querySelectorAll('.step-tab'));
+  const btnPrev = document.getElementById('btnPrev');
+  const btnNext = document.getElementById('btnNext');
+  const btnReplay = document.getElementById('btnReplay');
+  const peekToggle = document.getElementById('peekToggle');
+  const modeBadge = document.getElementById('modeBadge');
+  const modeText = document.getElementById('modeText');
+  const stepTitle = document.getElementById('stepTitle');
+  const stepFormula = document.getElementById('stepFormula');
+  const stepDesc = document.getElementById('stepDesc');
+  const bridgeNote = document.getElementById('bridgeNote');
+  const takeawayLabel = document.getElementById('takeawayLabel');
+  const takeawayValue = document.getElementById('takeawayValue');
+
+  let currentStep = 1;
+  let peekClasses = false;
+  let animStart = performance.now();
+  let animProgress = 0;
+  let rafId = null;
+
+  function drawEllipse(cov, scale, cx, cy, px, stroke, fill, dashed) {
+    const e = eigSym2x2(cov);
+    const rx = Math.sqrt(Math.max(1e-6, e.values[0])) * scale * px;
+    const ry = Math.sqrt(Math.max(1e-6, e.values[1])) * scale * px;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-e.angle);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 2.2;
+    if (dashed) ctx.setLineDash([5, 4]);
+    ctx.stroke();
+    ctx.restore();
+    return e;
+  }
+
+  function drawDiamond(x, y, r, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y);
+    ctx.closePath(); ctx.fill();
+  }
+
+  function drawAxis(eig, scale, cx, cy, px, color) {
+    const r = Math.sqrt(Math.max(1e-6, eig.values[0])) * scale * px * 1.18;
+    const vx = eig.U[0][0] * r, vy = -eig.U[1][0] * r;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - vx, cy - vy);
+    ctx.lineTo(cx + vx, cy + vy);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function renderStep1to5(step, p, w, h) {
+    let T = [[1, 0], [0, 1]];
+    let dotFrac = 1, ellScale = 1, classVis = 1, compAlpha = 0, showClassEll = false;
+
+    if (step === 1) {
+      dotFrac = easeOut(p);
+    } else if (step === 2) {
+      ellScale = easeOut(p);
+      showClassEll = true;
+    } else if (step === 3) {
+      const mP = Math.min(1, p / 0.32);
+      const rP = p <= 0.32 ? 0 : easeInOut((p - 0.32) / 0.68);
+      T = rotMat(-eigC.angle * rP);
+      classVis = peekClasses ? 0.72 : 1 - easeOut(mP);
+      compAlpha = easeOut(mP);
+      showClassEll = peekClasses;
+    } else if (step === 4) {
+      const sP = easeInOut(p);
+      T = matMul([[1 + (scaleX - 1) * sP, 0], [0, 1 + (scaleY - 1) * sP]], UcT);
+      classVis = peekClasses ? 0.72 : 0;
+      compAlpha = 1;
+      showClassEll = peekClasses;
+    } else if (step === 5) {
+      const revP = Math.min(1, p / 0.3);
+      const rP = p <= 0.3 ? 0 : easeInOut((p - 0.3) / 0.7);
+      T = matMul(rotMat(-eigA.angle * rP), P);
+      classVis = easeOut(revP);
+      compAlpha = 0.35;
+      showClassEll = true;
+    }
+
+    const cx = w / 2, cy = h / 2, px = Math.min(w, h) * 0.255;
+    const toScr = (pt) => [cx + pt[0] * px, cy - pt[1] * px];
+    const colA = cssVar('--class-a'), colB = cssVar('--class-b');
+    const colMuted = cssVar('--muted'), colText = cssVar('--text'), colGrid = cssVar('--grid');
+
+    // Transforming background grid
+    ctx.strokeStyle = colGrid;
+    ctx.lineWidth = 1;
+    for (let g = -3; g <= 3; g++) {
+      const a1 = toScr(matVec(T, [g, -3])), a2 = toScr(matVec(T, [g, 3]));
+      ctx.beginPath(); ctx.moveTo(a1[0], a1[1]); ctx.lineTo(a2[0], a2[1]); ctx.stroke();
+      const b1 = toScr(matVec(T, [-3, g])), b2 = toScr(matVec(T, [3, g]));
+      ctx.beginPath(); ctx.moveTo(b1[0], b1[1]); ctx.lineTo(b2[0], b2[1]); ctx.stroke();
+    }
+
+    // Screen axes
+    ctx.strokeStyle = withAlpha(colMuted, 0.35);
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(14, cy); ctx.lineTo(w - 14, cy);
+    ctx.moveTo(cx, 14); ctx.lineTo(cx, h - 14);
+    ctx.stroke();
+
+    // Sample points
+    const n = Math.max(1, Math.round(N_SAMPLES * dotFrac));
+    for (let i = 0; i < n; i++) {
+      const pA = toScr(matVec(T, samplesA[i]));
+      const pB = toScr(matVec(T, samplesB[i]));
+      if (classVis > 0.05) {
+        ctx.fillStyle = withAlpha(colA, 0.65 * classVis);
+        ctx.beginPath(); ctx.arc(pA[0], pA[1], 2.7, 0, Math.PI * 2); ctx.fill();
+        drawDiamond(pB[0], pB[1], 3.2, withAlpha(colB, 0.65 * classVis));
+      }
+      if (classVis < 0.95) {
+        ctx.fillStyle = withAlpha(colMuted, 0.42 * (1 - classVis));
+        ctx.beginPath(); ctx.arc(pA[0], pA[1], 2.4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(pB[0], pB[1], 2.4, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    if (compAlpha > 0.02) {
+      drawEllipse(conj(T, SigmaC), 1, cx, cy, px, withAlpha(colText, 0.78 * compAlpha), withAlpha(colMuted, 0.07 * compAlpha), step === 5);
+    }
+    if (showClassEll) {
+      const isPeek = step === 3 || step === 4;
+      const alpha = isPeek ? 0.7 : 1.0;
+      const eA = drawEllipse(conj(T, SigmaA), ellScale, cx, cy, px, withAlpha(colA, 0.92 * alpha), withAlpha(colA, 0.11 * alpha), isPeek);
+      const eB = drawEllipse(conj(T, SigmaB), ellScale, cx, cy, px, withAlpha(colB, 0.92 * alpha), withAlpha(colB, 0.11 * alpha), isPeek);
+      drawAxis(eA, ellScale, cx, cy, px, withAlpha(colA, 0.85 * alpha));
+      drawAxis(eB, ellScale, cx, cy, px, withAlpha(colB, 0.85 * alpha));
+    }
+
+    // Axis labels
+    ctx.font = '500 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillStyle = colMuted;
+    ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    ctx.fillText(STEPS[step].xLabel, w - 14, cy - 6);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(STEPS[step].yLabel, cx + 8, 12);
+
+    return T;
+  }
+
+  function renderStep6(p, w, h) {
+    const padL = 48, padR = 24, padT = 24, padB = 38;
+    const plotW = w - padL - padR, plotH = h - padT - padB;
+    const toScr = (pt) => [
+      padL + ((pt[0] - featMinX) / (featMaxX - featMinX)) * plotW,
+      padT + (1 - (pt[1] - featMinY) / (featMaxY - featMinY)) * plotH,
+    ];
+    const colA = cssVar('--class-a'), colB = cssVar('--class-b');
+    const colLda = cssVar('--lda'), colMuted = cssVar('--muted'), colGrid = cssVar('--grid');
+
+    // Grid & axes
+    ctx.strokeStyle = colGrid;
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const gx = padL + (plotW * i) / 4;
+      const gy = padT + (plotH * i) / 4;
+      ctx.beginPath(); ctx.moveTo(gx, padT); ctx.lineTo(gx, h - padB); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(w - padR, gy); ctx.stroke();
+    }
+    ctx.strokeStyle = withAlpha(colMuted, 0.45);
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(padL, padT); ctx.lineTo(padL, h - padB); ctx.lineTo(w - padR, h - padB);
+    ctx.stroke();
+
+    // Points animate out from midpoint
+    const eP = easeOut(Math.min(1, p / 0.65));
+    const lerpPt = (pt) => [
+      midpoint[0] + (pt[0] - midpoint[0]) * eP,
+      midpoint[1] + (pt[1] - midpoint[1]) * eP,
+    ];
+
+    for (const pt of featsA) {
+      const [x, y] = toScr(lerpPt(pt));
+      ctx.fillStyle = withAlpha(colA, 0.85);
+      ctx.beginPath(); ctx.arc(x, y, 4.2, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const pt of featsB) {
+      const [x, y] = toScr(lerpPt(pt));
+      drawDiamond(x, y, 5, withAlpha(colB, 0.85));
+    }
+
+    // LDA decision boundary fades in after points settle
+    const lineAlpha = p <= 0.5 ? 0 : easeOut((p - 0.5) / 0.5);
+    if (lineAlpha > 0.01) {
+      const span = 4.0;
+      const p1 = toScr([midpoint[0] - ldaDir[0] * span, midpoint[1] - ldaDir[1] * span]);
+      const p2 = toScr([midpoint[0] + ldaDir[0] * span, midpoint[1] + ldaDir[1] * span]);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(padL, padT, plotW, plotH); ctx.clip();
+      ctx.strokeStyle = withAlpha(colLda, lineAlpha);
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
+      ctx.restore();
+
+      const lblPt = toScr([midpoint[0] + ldaDir[0] * 0.9, midpoint[1] + ldaDir[1] * 0.9]);
+      ctx.font = '600 12px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillStyle = withAlpha(colLda, lineAlpha);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+      ctx.fillText('LDA boundary', Math.min(w - 110, Math.max(padL + 8, lblPt[0] + 6)), Math.max(padT + 18, lblPt[1] - 4));
+    }
+
+    // Axis labels
+    ctx.font = '500 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillStyle = colMuted;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(STEPS[6].xLabel, padL + plotW / 2, h - 8);
+    ctx.save();
+    ctx.translate(16, padT + plotH / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText(STEPS[6].yLabel, 0, 0);
+    ctx.restore();
+  }
+
+  function renderFrame() {
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth || 460;
+    const h = canvas.clientHeight || 360;
+    if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const meta = STEPS[currentStep];
+    let T = [[1, 0], [0, 1]];
+    if (currentStep < 6) {
+      T = renderStep1to5(currentStep, animProgress, w, h);
+    } else {
+      renderStep6(animProgress, w, h);
+    }
+
+    modeBadge.classList.toggle('is-agnostic', meta.mode === 'agnostic');
+    modeText.textContent = meta.modeLabel;
+    stepTitle.textContent = meta.title;
+    stepFormula.textContent = meta.formula;
+    stepDesc.textContent = meta.desc;
+    takeawayLabel.textContent = meta.takeawayLabel;
+    takeawayValue.textContent = meta.takeaway(T, peekClasses);
+    if (meta.bridge) {
+      bridgeNote.textContent = meta.bridge;
+      bridgeNote.classList.remove('is-hidden');
+    } else {
+      bridgeNote.classList.add('is-hidden');
+    }
+  }
+
+  function tick(now) {
+    animProgress = Math.min(1, (now - animStart) / STEPS[currentStep].duration);
+    renderFrame();
+    if (animProgress < 1) {
+      rafId = requestAnimationFrame(tick);
+    } else {
+      rafId = null;
+    }
+  }
+
+  function goToStep(step) {
+    currentStep = Math.max(1, Math.min(6, step));
+    tabs.forEach((tab) => {
+      const active = Number(tab.dataset.step) === currentStep;
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-selected', String(active));
+    });
+    btnPrev.disabled = currentStep <= 1;
+    btnNext.disabled = currentStep >= 6;
+    if (rafId) cancelAnimationFrame(rafId);
+    animStart = performance.now();
+    animProgress = 0;
+    rafId = requestAnimationFrame(tick);
+  }
+
+  tabs.forEach((tab) => tab.addEventListener('click', () => goToStep(Number(tab.dataset.step))));
+  btnPrev.addEventListener('click', () => goToStep(currentStep - 1));
+  btnNext.addEventListener('click', () => goToStep(currentStep + 1));
+  btnReplay.addEventListener('click', () => goToStep(currentStep));
+  peekToggle.addEventListener('change', (e) => {
+    peekClasses = Boolean(e.target.checked);
+    if (!rafId) renderFrame();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' && currentStep < 6) goToStep(currentStep + 1);
+    else if (e.key === 'ArrowLeft' && currentStep > 1) goToStep(currentStep - 1);
+  });
+  window.addEventListener('resize', () => { if (!rafId) renderFrame(); });
+
+  goToStep(1);
+})();
+</script>
+</body>
+</html>
