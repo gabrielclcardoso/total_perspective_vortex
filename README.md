@@ -1,78 +1,47 @@
 # Total Perspective Vortex — EEG Brain-Computer Interface
 
-A Brain-Computer Interface (BCI) machine learning pipeline developed for the 42 School project. The system classifies motor imagery and execution tasks (e.g., Left vs. Right fist) from 64-channel EEG recordings in the PhysioNet EEGBCI dataset.
+A Brain-Computer Interface (BCI) machine learning pipeline for the 42 School project. Classifies 64-channel motor imagery and execution EEG recordings from the PhysioNet EEGBCI dataset using a custom Common Spatial Patterns (`CSP`) transformer integrated into a scikit-learn `Pipeline`.
 
----
+## Architecture
 
-## Development Milestones & Key Decisions
-
-### 1. Data Acquisition & Montage Mapping
-
-- **Parallel S3 Ingestion:** Created a multi-threaded downloader (`tpv.download`) fetching directly from the AWS PhysioNet mirror into MNE's standard cache directory.
-- **10–10 Electrode Layout:** Mapped the 64 electrode channels onto the international 10–10 system (`colin27_1005` montage).
-
-### 2. Zero-Phase Bandpass Filtering (Passband Selected Empirically)
-
-- **Noise Rejection & Rhythm Isolation:** Zero-phase FIR Hamming bandpass filtering suppresses slow drift/ocular artifacts and high-frequency EMG/60 Hz line noise while preserving task-discriminative sensorimotor rhythms ($\mu$ and $\beta$, Pfurtscheller & Lopes da Silva, 1999).
-- **Empirically Selected Defaults:** `8.0–30.0 Hz`, `all_64` channels, and CSP `n_components = 8` (achieving `67.14%` 6-experiment mean accuracy on the 22 development subjects) were selected via `scripts/benchmark.py` and verified with a paired finalist comparison in `scripts/final_decision.py` (see [docs/benchmark_protocol.md](docs/benchmark_protocol.md)).
-- **Decision (Filter before Epoching):** Filtering is applied to continuous recordings _before_ trial slicing to prevent FIR filter boundary/edge ringing artifacts.
-
-### 3. Trial Extraction & Labeling
-
-- **Time Window:** Sliced 4.0-second epochs ($t \in [0.0\text{s}, 4.0\text{s}]$) locked to visual task cue onsets.
-- **Decision (Discarding Rest):** Rest intervals (`T0`) are discarded; active cues (`T1` and `T2`) are remapped to binary target labels `{1, 2}` to match the subject's required classification format.
-
-### 4. Visualization & Signal Exploration (Section V.1.1)
-
-- Implemented `tpv.spectral`, `tpv.plots_discovery`, `tpv.plots_filter`, and `tpv.visualize` (`make visualize`) to generate the 2 raw frequency-band discovery figures in `plots/` across the 22 development subjects (unfiltered `1–75 Hz`):
-  1. **Raw PSD vs. Discriminability (`raw_psd_vs_discriminability.png`):** Grand-average unfiltered raw PSD (showing $1/f$ drift and the `60 Hz` mains spike) aligned above 6-experiment top-6 channel $r^2(f)$.
-  2. **Channel × Frequency Heatmaps (`raw_channel_freq_r2_heatmaps.png`):** Full 64-channel × `1–65 Hz` $r^2$ heatmaps separating cortical $\mu$/$\beta$ peaks from frontal EOG/drift and peripheral EMG.
-- Once a passband is finalized, `make visualize-filter` (`python -m tpv.visualize --verify-filter`) generates before-vs-after filter verification figures (`raw_vs_filtered_time.png` and `raw_vs_filtered_psd.png`).
-
----
-
-## Code Architecture
-
-```
-src/tpv/
-├── config.py         # Global paths, hardware parameters, and benchmark grids
-├── download.py       # High-speed AWS S3 parallel dataset downloader
-├── preprocessing.py  # MNE loading, continuous filtering, and trial epoching
-├── pipeline.py       # scikit-learn CSP + classifier pipeline factory
-├── spectral.py         # Unfiltered Welch PSD and class-discriminability (r²) math
-├── plots_discovery.py  # Multi-subject raw frequency-band discovery plots
-├── plots_filter.py     # Post-decision raw vs. filtered verification plots
-├── visualize.py      # Standalone CLI driver for Section V.1.1 ('make visualize')
-└── cli.py            # CLI entrypoint for train and prediction
+```text
+mybci.py               # Subject CLI: train / predict / full 6-experiment evaluation
+preprocessing.py       # AWS S3 EDF loader, 8-30 Hz FIR filter, epoching, 6-experiment assembly
+csp.py                 # Custom CSP(BaseEstimator, TransformerMixin) + LDA Pipeline factory
+train.py               # cross_val_score on full pipeline, model fit/save, 109-subject evaluation
+predict.py             # On-demand EDF playback stream with strict < 2.0s latency check
+visualize.py           # Section V.1.1 raw vs. filtered time-domain & Welch PSD plots
 scripts/
-├── benchmark.py      # Empirical grid benchmark ('make benchmark')
-└── final_decision.py # Paired per-subject finalist comparison on dev subjects
+├── benchmark.py       # Empirical grid search (freq band × channels × CSP k)
+└── final_decision.py  # Paired statistical comparison of top 2 finalists
 docs/
-└── benchmark_protocol.md  # Methodology and selection criteria
+├── benchmark_protocol.md  # Parameter selection methodology & logged dev results
+└── csp_walkthrough.html   # Interactive 6-step visual explanation of CSP
+results/               # Logged CSV outputs from parameter selection benchmarks
 ```
 
----
+## Key Design Decisions
 
-## Quickstart
+- **Data Ingestion:** EDF files are fetched directly on demand from the PhysioNet AWS S3 mirror using Python's stdlib `urllib.request` with atomic file replacement (zero extra dependencies, cached in MNE's standard `data/MNE-eegbci-data/...` layout).
+- **Preprocessing & Parameters:** Empirically selected `8.0–30.0 Hz` zero-phase FIR Hamming bandpass filter ($\mu + \beta$ sensorimotor rhythms), all 64 channels (`colin27_1005` montage), `4.0 s` task cue epochs (`T1 -> 1`, `T2 -> 2`, `T0` rest discarded), and `CSP(n_components=8) + LinearDiscriminantAnalysis()` (see [docs/benchmark_protocol.md](docs/benchmark_protocol.md)).
+- **Leakage-Free Training & Streaming Playback:** `train` fits and cross-validates exclusively on the 2 sibling runs (holding out the target run); `predict` opens the unseen EDF with `preload=False`, reads each `4.0 s` chunk on demand, filters each chunk independently (preventing future-epoch leakage), and classifies well under the `2.0 s` delay limit without `mne-realtime`.
+- **Full Evaluation:** `python mybci.py` runs `LeaveOneGroupOut` cross-validation on the entire `Pipeline` across all 109 subjects and all 6 experiments (`66.21%` mean accuracy; all 6 experiments `> 61%`).
+
+## Usage
 
 ```bash
-# 1. Setup virtual environment and dependencies
-make setup
+# 1. Install dependencies (Python >= 3.10)
+uv sync   # or: pip install mne scikit-learn numpy scipy matplotlib joblib
 
-# 2. Download sample data (Subject 1, Run 4) or all subjects
-make download SUBJECT=1
+# 2. Visualize raw vs. 8-30 Hz filtered EEG (time domain & Welch PSD -> plots/)
+python visualize.py --subject 1 --run 4
 
-# 3. Generate Section V.1.1 diagnostic figures into plots/
-make visualize
+# 3. Train on sibling runs & cross-validate on the whole pipeline
+python mybci.py 4 14 train
 
-# 4. Run empirical benchmark (freq_band × channel_set × n_components)
-make benchmark
+# 4. Predict on unseen run via simulated playback stream (< 2s per chunk)
+python mybci.py 4 14 predict
+
+# 5. Evaluate all 6 experiments across all 109 subjects
+python mybci.py
 ```
-
----
-
-## References
-
-- **Dataset & Protocol:** Schalk, G., McFarland, D. J., Hinterberger, T., Birbaumer, N., & Wolpaw, J. R. (2004). *BCI2000: A General-Purpose Brain-Computer Interface (BCI) System.* IEEE Transactions on Biomedical Engineering, 51(6), 1034–1043.
-- **Sensorimotor Rhythms ($\mu$ / $\beta$ ERD/ERS):** Pfurtscheller, G., & Lopes da Silva, F. H. (1999). *Event-related EEG/MEG synchronization and desynchronization: basic principles.* Clinical Neurophysiology, 110(11), 1842–1857.
-- **Common Spatial Patterns (CSP):** Ramoser, H., Müller-Gerking, J., & Pfurtscheller, G. (2000). *Optimal spatial filtering of single trial EEG during imagined hand movement.* IEEE Transactions on Rehabilitation Engineering, 8(4), 441–446.
